@@ -106,17 +106,9 @@
 
 [Components]
   #
-  # ACPI Tables
+  # Board drivers
   #
-  UniXNUPkg/Application/UniXNU/UniXNU.inf
-  UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
   ishtarPkg/Drivers/IshtarDisplayDepexDxe/IshtarDisplayDepexDxe.inf
   ishtarPkg/Drivers/IshtarGopLogDxe/IshtarGopLogDxe.inf
   ishtarPkg/Drivers/IshtarBootMemoryDxe/IshtarBootMemoryDxe.inf
-  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
   ishtarPkg/Drivers/IshtarKeyInputDxe/IshtarKeyInputDxe.inf
-  DarwinBootPkg/Driver/DarwinBoot.inf
-
-[LibraryClasses]
-  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
-  FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
