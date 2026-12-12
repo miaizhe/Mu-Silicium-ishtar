@@ -1,53 +1,83 @@
-# uefi-sheng
+# Mu-Silicium ishtar (Xiaomi 13 Ultra) — plain UEFI, no UniXNU
 
-UEFI platform integration for the Xiaomi Pad 6S Pro (sheng, SM8550), using
-Project Silicium and Project Mu.
+Standalone Mu-Silicium firmware for the Xiaomi 13 Ultra (`ishtar`, SM8550-AB)
+based on the **UniXNU upstream ishtar adaptation**, with the UniXNU boot
+components removed.
 
-The platform supplies memory reservations, board peripherals, display
-handoff, and the firmware volume. UniXNU supplies the boot application and
-DarwinBoot loader. UniXNU-sm8550-common supplies shared XNU platform support.
+## Lineage
 
-- [Firmware integration](https://unixnu.com/porting/uefi-firmware)
-- [sheng device support](https://unixnu.com/devices/sheng)
-- [Build instructions](Building.md)
-- [Platform details](Platforms/Xiaomi/shengPkg/PORTING.md)
-- [Platform status](Status.md)
+| Input | Source | Revision |
+| --- | --- | --- |
+| Mu-Silicium fork | [UniXNU/uefi-sheng](https://github.com/UniXNU/uefi-sheng) | `20ac23d5` (PR #2 head, the pinned ishtar base) |
+| ishtarPkg board package | [markakash/UniXNU-ishtar](https://github.com/markakash/UniXNU-ishtar) `firmware/` patches 0001 + 0002 | `main` |
+| Vendor binaries `Binaries/ishtar` | [laggantulley-debug/ishtar-uefi-ci](https://github.com/laggantulley-debug/ishtar-uefi-ci) `binaries/ishtar` | `main` |
+| Live FDT `ishtar.dtb` | same repository, `dtb/ishtar.dtb` | `main` |
 
-## Payload firmware
+Nothing is copied from local trees: every input is fetched from GitHub.
 
-Build through `./unixnu build firmware --uefi ../uefi-sheng` from UniXNU.
-The DSC and FDF include `UniXNURamDiskDxe`, DiskIoDxe and FAT support so the
-boot-image payload appears as a filesystem. `UniXNURamDiskDxe` is a shared
-module in UniXNU's `package/`, and uses the Mu-Silicium FDT handoff.
-`ShengBootMemoryDxe` supplies the board's memory expansion policy.
-See [required firmware integration](https://unixnu.com/porting/uefi-firmware#required-integration).
+## What was removed
 
-## Credits
+The upstream ishtarPkg embeds the UniXNU boot chain.  This repository drops it:
 
-[Microsoft](https://github.com/microsoft/) for their [Project Mu](https://microsoft.github.io/mu/) which Powers this Project. <br>
-[WOA-Project](https://github.com/WOA-Project/) for their [mu_andromeda_platforms](https://github.com/WOA-Project/mu_andromeda_platforms/) which is used as Base for this Project. <br>
-[Project Aloha](https://github.com/Project-Aloha/) for their [mu_aloha_platforms](https://github.com/Project-Aloha/mu_aloha_platforms/) which is used as Reference for some SoCs. <br>
-[Open Surface RT](https://openrt.gitbook.io/open-surfacert/) for their Help on Tegra Related Stuff.
+- `ishtar.dsc`: `UniXNU.efi`, `UniXNUDxe`, `UniXNURamDiskDxe`,
+  `DarwinBoot` components and the `UniXNULib` library class.
+- `Include/DXE.inc`: the `UniXNURamDiskDxe` and `DarwinBoot` driver entries.
+- `ishtar.fdf`: the `UniXNU` application/driver block.
+- `DeviceBuild.py`: the `UNIXNU_ROOT`/`UniXNU/package` PACKAGES_PATH entry
+  (and `Binaries` is a plain directory instead of a required submodule).
 
-[sonic011gamer](https://github.com/sonic011gamer/) and [halal-beef](https://github.com/halal-beef/) for their Amazing Work on Exynos Related Stuff.
+What remains is the standard Mu-Silicium boot path: BDS, the UEFI boot
+manager menu (`BootManagerMenuApp` via `SiliciumPkg/Extra.fdf.inc`), the
+Silicium SEC/PEI chain, and the ishtar board drivers (key input via SPMI,
+boot memory from the FDT, GOP log, display DEPEX glue).  `ISHTAR_VENDOR_HW`
+stays `0`: the firmware runs Mu drivers and `SimpleFbDxe` on the 1440x3200
+panel that XBL already lit.
 
-## License
+## Build
 
-All code except drivers in `GPLDrivers` & `GPLApplications` & `GPLLibrary` directories are licensed under BSD-2-Clause. <br />
-GPL Drivers are licensed under `GPLv2` or later license.
+```sh
+# one-time: vendor binaries + live DTB (from the public GitHub CI repo)
+./scripts/fetch-inputs.sh
 
-## Device porting record
+# firmware + Mu-ishtar.img (fastboot-bootable Android boot image)
+./scripts/build.sh          # RELEASE, or ./scripts/build.sh DEBUG
+```
 
-The firmware section of [sheng's porting record](https://unixnu.com/devices/sheng#firmware)
-records handoff inputs, development findings, evidence and completion criteria.
-Update `UniXNU-sheng/porting.toml` when firmware work changes those inputs or
-results. Maintainers and agents use the [same workflow](https://unixnu.com/porting/records).
+Requirements: `clang lld llvm nasm iasl device-tree-compiler mtools
+build-essential python3-venv` (see `setup_env.sh` for the full package
+list).  The script pins the submodules to the superproject commits, installs
+`pip-requirements.txt` into `venv/`, runs `edk2_update`, and then
+`build_uefi.py -d ishtar`.
 
-## Local build inputs
+Artifacts: `Build/ishtarPkg/<TARGET>_CLANGPDB/FV/SILICIUM_UEFI.fd`
+(0x300000 bytes) and `Mu-ishtar.img` (BootShim + gzipped FD + ishtar.dtb,
+header version 1).
 
-Save device paths and boot arguments in `unixnu.local.toml` in the UniXNU
-checkout. See the [configuration reference](https://unixnu.com/reference/configuration#local-build-inputs).
-Then use `./unixnu kernel`, `./unixnu firmware`, `./unixnu payload`, and
-`./unixnu bootimg`. Argument changes require rebuilding the payload and boot
-image. See [boot arguments](https://unixnu.com/xnu/boot-arguments#apply-arguments)
-and [green-bar diagnosis](https://unixnu.com/guide/debugging#green-bar).
+## Boot
+
+```sh
+fastboot boot Mu-ishtar.img
+```
+
+BootShim hands the FD over to the firmware on the XBL-lit framebuffer;
+the boot manager menu appears after DXE.  The image is loaded into RAM and
+nothing is flashed.
+
+## Status
+
+Adaptation of the upstream tree; the UniXNU boot chain is removed.  Build
+verification is on a host.  On hardware the same caveats as the upstream
+ishtar port apply: vendor hardware drivers are off, so storage, USB
+peripherals and charging need the stock driver chain (`ISHTAR_VENDOR_HW = 1`)
+before they work; that path was untested upstream and blanks the panel on
+the sibling sheng port.
+
+## Attribution
+
+- UniXNU/uefi-sheng: UEFI firmware for sheng (SM8550), a Mu-Silicium fork for
+  UniXNU, under its own license.
+- The ishtarPkg board package, its drivers and the boot-image configuration
+  come from markakash/UniXNU-ishtar (`firmware/`), attributed to Akash
+  Srivastava and the ishtar port authors.
+- Binaries/ishtar and ishtar.dtb are published by
+  laggantulley-debug/ishtar-uefi-ci.

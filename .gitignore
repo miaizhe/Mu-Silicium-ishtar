@@ -9,3 +9,9 @@ BootShim.elf
 
 Mu-*.*
 *:Zone.Identifier
+
+# Vendor inputs (fetched with scripts/fetch-inputs.sh, not tracked)
+/Binaries/
+
+# Local build environment
+/venv/

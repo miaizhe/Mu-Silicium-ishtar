@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Build the ishtar UEFI firmware (SILICIUM_UEFI.fd) and Mu-ishtar.img
+# from this Mu-Silicium tree.  Everything comes from GitHub:
+#
+#   UniXNU/uefi-sheng                    @ 20ac23d5 (ishtarPkg base, PR #2 head)
+#   markakash/UniXNU-ishtar              firmware/ ishtarPkg patches (0001, 0002)
+#   laggantulley-debug/ishtar-uefi-ci    Binaries/ishtar + dtb/ishtar.dtb
+#
+# The firmware is plain Mu-Silicium: the UniXNU boot components
+# (UniXNU, UniXNUDxe, UniXNURamDiskDxe, DarwinBoot, UniXNULib) have been
+# removed from ishtarPkg; the standard Silicium boot path remains.
+#
+#   ./scripts/build.sh [RELEASE|DEBUG]
+#
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+TARGET=${1:-RELEASE}
+cd "$HERE"
+
+command -v clang >/dev/null || { echo "missing clang"; exit 1; }
+command -v lld-link >/dev/null || { echo "missing lld-link"; exit 1; }
+command -v iasl >/dev/null || { echo "missing iasl"; exit 1; }
+command -v nasm >/dev/null || { echo "missing nasm"; exit 1; }
+command -v dtc >/dev/null || { echo "missing dtc"; exit 1; }
+command -v mtools >/dev/null || { echo "missing mtools"; exit 1; }
+
+# 1. Vendor inputs (plain directory, not the Device-Binaries submodule).
+if [ ! -f Binaries/ishtar/RawFiles/SecParti.cfg ]; then
+  echo "error: Binaries/ishtar missing; run scripts/fetch-inputs.sh" >&2
+  exit 1
+fi
+if [ ! -f Resources/DTBs/ishtar.dtb ]; then
+  echo "error: Resources/DTBs/ishtar.dtb missing; run scripts/fetch-inputs.sh" >&2
+  exit 1
+fi
+
+# 2. Submodules pinned by the superproject.
+git submodule update --init --recursive
+git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path; do
+  [ "$path" = "Binaries" ] && continue
+  [ -e "$path/.git" ] || continue
+  git -C "$path" fetch -q origin "$sha" && git -C "$path" checkout -q "$sha"
+done
+
+# 3. Python build environment.
+if [ ! -x venv/bin/python ]; then
+  python3 -m venv venv
+fi
+venv/bin/pip -q install --upgrade pip
+venv/bin/pip -q install -r pip-requirements.txt
+
+# 4. External dependencies (Mu-Basetools, OneCrypto, nasm).
+venv/bin/python -m edk2toolext.invocables.edk2_update \
+  -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
+
+# 5. Build the firmware and pack the boot image.
+python3 build_uefi.py -d ishtar -r "$TARGET"
+
+FD=$(find Build -path '*ishtarPkg*' -name 'SILICIUM_UEFI.fd' | head -1)
+[ -n "$FD" ] || { echo "build.sh: no SILICIUM_UEFI.fd produced"; exit 1; }
+echo "== done: $FD ($(stat -c %s "$FD") bytes, expected 0x300000 = 3145728) =="
+echo "== boot image: Mu-ishtar.img =="
