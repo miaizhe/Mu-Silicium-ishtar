@@ -61,13 +61,12 @@ fastboot boot Mu-ishtar.img
 ```
 
 BootShim hands the FD over to the firmware on the XBL-lit framebuffer.
-The Boot Manager menu is presented automatically on every boot, because this
-port has no bootable OS yet; selecting `Internal Storage` or `USB Storage`
-that does not boot returns to the menu.  The image is loaded into RAM and
-nothing is flashed.
+Hold volume up during the three-second countdown (`[Volume Up] Boot Manager`)
+to open the menu; if no boot option succeeds, the menu is the last entry in
+`BootOrder` and opens anyway.  The image is loaded into RAM and nothing is
+flashed.
 
-Menu keys: volume up = up, volume down = down, power = enter.  Holding volume
-up during the three-second countdown also works (`[Volume Up] Boot Manager`).
+Menu keys: volume up = up, volume down = down, power = enter.
 
 ## Status
 
