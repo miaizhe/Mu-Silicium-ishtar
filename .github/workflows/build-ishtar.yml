@@ -1,0 +1,97 @@
+name: build-ishtar
+
+# Standalone Mu-Silicium build for the Xiaomi 13 Ultra (ishtar, SM8550-AB).
+# Builds both firmware targets in parallel and publishes the boot images:
+#   RELEASE -> Mu-ishtar.img + SILICIUM_UEFI.fd
+#   DEBUG   -> Mu-ishtar.img + SILICIUM_UEFI.fd
+#
+# Inputs: the tree itself (ishtarPkg, no UniXNU boot chain), the pinned
+# submodules, and Binaries/ishtar + ishtar.dtb fetched from the public
+# laggantulley-debug/ishtar-uefi-ci repository by scripts/fetch-inputs.sh.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ishtar]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ishtar-${{ github.ref }}-${{ matrix.target }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [RELEASE, DEBUG]
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang lld llvm nasm acpica-tools \
+            device-tree-compiler mtools dosfstools uuid-dev \
+            python3 python3-venv python3-pip git curl ca-certificates unzip
+
+      - name: Fetch ishtar vendor inputs
+        run: ./scripts/fetch-inputs.sh
+
+      - name: Build ${{ matrix.target }}
+        run: ./scripts/build.sh ${{ matrix.target }}
+
+      - name: Verify artifacts
+        run: |
+          FD="Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+          test -f "$FD"
+          test "$(stat -c%s "$FD")" = "3145728"          # 0x300000 = FD_SIZE
+          test -f Mu-ishtar.img
+          python3 -c 'import pathlib,struct; im=pathlib.Path("Mu-ishtar.img").read_bytes(); assert im[:8]==b"ANDROID!"; assert struct.unpack_from("<I", im, 40)[0]==1'
+          test -f "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/Guid.xref"
+          ! grep -qiE 'UniXNU|DarwinBoot' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/Guid.xref"
+          for f in Platforms/Xiaomi/ishtarPkg/ishtar.dsc Platforms/Xiaomi/ishtarPkg/ishtar.fdf Platforms/Xiaomi/ishtarPkg/Include/DXE.inc; do
+            if grep -vE '^[[:space:]]*#' "$f" | grep -qiE 'UniXNU|DarwinBoot'; then
+              echo "error: live UniXNU/DarwinBoot reference in $f"
+              exit 1
+            fi
+          done
+          {
+            echo "### ishtar ${{ matrix.target }}"
+            echo ""
+            echo "- \`SILICIUM_UEFI.fd\`: $(stat -c%s "$FD") bytes"
+            echo "- \`Mu-ishtar.img\`: $(stat -c%s Mu-ishtar.img) bytes"
+            echo "- commit: \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ${{ matrix.target }} firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mu-ishtar-${{ matrix.target }}
+          path: |
+            Mu-ishtar.img
+            Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/SILICIUM_UEFI.fd
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.target }}
+          path: |
+            Build/BUILDLOG_ishtarPkg.txt
+            Build/ishtarPkg/**/*.txt
+          if-no-files-found: warn

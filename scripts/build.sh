@@ -39,10 +39,35 @@ git submodule update --init --recursive
 git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path; do
   [ "$path" = "Binaries" ] && continue
   [ -e "$path/.git" ] || continue
-  git -C "$path" fetch -q origin "$sha" && git -C "$path" checkout -q "$sha"
+  # actions/checkout normally already has the recorded commit; only fetch
+  # when the object is missing (avoids a redundant network round-trip).
+  if ! git -C "$path" cat-file -e "$sha^{commit}" 2>/dev/null; then
+    if ! git -C "$path" fetch -q origin "$sha"; then
+      echo "error: cannot fetch $sha for $path" >&2
+      exit 1
+    fi
+  fi
+  git -C "$path" checkout -q "$sha"
 done
 
 # 3. Python build environment.
+#    The extdep downloader uses Python urllib, which does not read git's
+#    proxy config; expose the git-configured proxy to pip/stuart when the
+#    caller has not set one.
+if [ -z "${http_proxy:-}" ] && [ -z "${https_proxy:-}" ]; then
+  GIT_PROXY=$(git config --get http.proxy || true)
+  case "$GIT_PROXY" in
+    socks5://*|socks5h://*|http://*|https://*)
+      PROXY_HOSTPORT=${GIT_PROXY#*://}
+      PROXY_HOSTPORT=${PROXY_HOSTPORT%%/*}
+      PROXY_HOST=${PROXY_HOSTPORT%:*}
+      PROXY_PORT=${PROXY_HOSTPORT##*:}
+      # urllib does not speak socks5; the local proxy also serves HTTP.
+      export http_proxy="http://${PROXY_HOST}:${PROXY_PORT}"
+      export https_proxy="$http_proxy"
+      ;;
+  esac
+fi
 if [ ! -x venv/bin/python ]; then
   python3 -m venv venv
 fi
@@ -50,18 +75,6 @@ venv/bin/pip -q install --upgrade pip
 venv/bin/pip -q install -r pip-requirements.txt
 
 # 4. External dependencies (Mu-Basetools, OneCrypto, nasm).
-#    The downloader uses Python urllib, which does not read git's proxy
-#    config; expose the git proxy as http_proxy when none is set.
-if [ -z "${http_proxy:-}" ] && [ -z "${https_proxy:-}" ]; then
-  GIT_PROXY=$(git config --get http.proxy || true)
-  case "$GIT_PROXY" in
-    socks5://*|socks5h://*|http://*|https://*)
-      PORT_PORT=${GIT_PROXY##*:}
-      export http_proxy="http://127.0.0.1:${PORT_PORT%%/*}"
-      export https_proxy="$http_proxy"
-      ;;
-  esac
-fi
 venv/bin/stuart_update -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
 
 # 5. Build the firmware and pack the boot image.
