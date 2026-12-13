@@ -30,7 +30,7 @@
 
 [Guids]
   gEfiEventExitBootServicesGuid                 ## CONSUMES
-  gEfiGlobalVariableGuid                        ## PRODUCES
+  gEfiGlobalVariableGuid                        ## CONSUMES
 
 [Depex]
   gEfiTimerArchProtocolGuid AND gEfiVariableArchProtocolGuid AND gEfiVariableWriteArchProtocolGuid

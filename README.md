@@ -74,8 +74,10 @@ manager menu instead; if no boot option succeeds, the menu is the last
 entry in `BootOrder` and opens anyway.  The image is loaded into RAM and
 nothing is flashed.
 
-Menu keys: volume up = up, volume down = down, power = enter.  The same
-keys work in rEFInd.  rEFInd's `Exit` entry returns to the Mu boot manager.
+Menu keys: volume up/down move the selection, power selects.  The Mu menu
+uses them as Up/Down; while rEFInd is the current boot option they are
+mapped to Left/Right for its horizontal graphical menu.  rEFInd's `Exit`
+entry returns to the Mu boot manager.
 
 rEFInd currently sees only its own embedded FAT volume: the base build has
 no UFS or XHCI controller driver, so internal storage and USB volumes are

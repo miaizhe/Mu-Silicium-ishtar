@@ -25,8 +25,10 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiDriverEntryPoint.h>
 #include <Library/UefiLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/BlockIo.h>
 #include <Protocol/DevicePath.h>
+#include "../IshtarRefind.h"
 
 #define ISHTAR_REFIND_BLOCK_SIZE  512
 
@@ -36,6 +38,8 @@
 STATIC CONST EFI_GUID  mIshtarRefindDiskGuid = {
   0x6B5B4C0E, 0x2F4A, 0x4E8B, { 0x9D, 0x7C, 0x1A, 0x3F, 0x5E, 0x8C, 0x2B, 0x71 }
 };
+
+STATIC EFI_GUID  mIshtarRefindVariableGuid = ISHTAR_REFIND_VARIABLE_GUID;
 
 typedef struct {
   EFI_BLOCK_IO_PROTOCOL    BlockIo;
@@ -179,6 +183,8 @@ IshtarRefindRegisterBootOption (
   EFI_BOOT_MANAGER_LOAD_OPTION  Option;
   EFI_BOOT_MANAGER_LOAD_OPTION  *Existing;
   UINTN                         ExistingCount;
+  INTN                          Index;
+  UINT16                        RefindOption;
 
   FilePath = FileDevicePath (Handle, L"\\EFI\\BOOT\\BOOTAA64.EFI");
   if (FilePath == NULL) {
@@ -203,16 +209,38 @@ IshtarRefindRegisterBootOption (
   Existing      = NULL;
   ExistingCount = 0;
   Existing      = EfiBootManagerGetLoadOptions (&ExistingCount, LoadOptionTypeBoot);
-  if (EfiBootManagerFindLoadOption (&Option, Existing, ExistingCount) == -1) {
+  Index         = EfiBootManagerFindLoadOption (&Option, Existing, ExistingCount);
+  if (Index == -1) {
     Status = EfiBootManagerAddLoadOptionVariable (&Option, 0);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: failed to add rEFInd boot option: %r\n", __FUNCTION__, Status));
     } else {
       DEBUG ((DEBUG_INFO, "%a: rEFInd is the first boot option\n", __FUNCTION__));
     }
+
+    RefindOption = Option.OptionNumber;
   } else {
-    Status = EFI_SUCCESS;
+    Status       = EFI_SUCCESS;
+    RefindOption = Existing[Index].OptionNumber;
     DEBUG ((DEBUG_INFO, "%a: rEFInd boot option already exists\n", __FUNCTION__));
+  }
+
+  if (!EFI_ERROR (Status)) {
+    //
+    // The key driver uses this to give rEFInd a horizontal key mapping and
+    // the Mu boot manager menu its usual vertical mapping.
+    //
+    Status = gRT->SetVariable (
+                    ISHTAR_REFIND_OPTION_VARIABLE,
+                    &mIshtarRefindVariableGuid,
+                    EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                    sizeof (RefindOption),
+                    &RefindOption
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_WARN, "%a: failed to record rEFInd option %u: %r\n", __FUNCTION__, RefindOption, Status));
+      Status = EFI_SUCCESS;
+    }
   }
 
   if (Existing != NULL) {
