@@ -118,3 +118,4 @@
   ishtarPkg/Drivers/IshtarGopLogDxe/IshtarGopLogDxe.inf
   ishtarPkg/Drivers/IshtarBootMemoryDxe/IshtarBootMemoryDxe.inf
   ishtarPkg/Drivers/IshtarKeyInputDxe/IshtarKeyInputDxe.inf
+  ishtarPkg/Drivers/IshtarRefindDxe/IshtarRefindDxe.inf

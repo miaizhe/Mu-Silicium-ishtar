@@ -12,8 +12,11 @@ components removed.
 | ishtarPkg board package | [markakash/UniXNU-ishtar](https://github.com/markakash/UniXNU-ishtar) `firmware/` patches 0001 + 0002 | `main` |
 | Vendor binaries `Binaries/ishtar` | [laggantulley-debug/ishtar-uefi-ci](https://github.com/laggantulley-debug/ishtar-uefi-ci) `binaries/ishtar` | `main` |
 | Live FDT `ishtar.dtb` | same repository, `dtb/ishtar.dtb` | `main` |
+| Embedded rEFInd | Ubuntu ports `refind_0.14.2-2.1_arm64.deb` | `0.14.2` |
 
-Nothing is copied from local trees: every input is fetched from GitHub.
+Nothing is copied from local trees: every input comes from a GitHub
+repository (the embedded rEFInd binary is tracked here; the vendor binaries
+and FDT are fetched by `scripts/fetch-inputs.sh`).
 
 ## What was removed
 
@@ -29,9 +32,11 @@ The upstream ishtarPkg embeds the UniXNU boot chain.  This repository drops it:
 What remains is the standard Mu-Silicium boot path: BDS, the UEFI boot
 manager menu (`BootManagerMenuApp` via `SiliciumPkg/Extra.fdf.inc`), the
 Silicium SEC/PEI chain, and the ishtar board drivers (key input via SPMI,
-boot memory from the FDT, GOP log, display DEPEX glue).  `ISHTAR_VENDOR_HW`
-stays `0`: the firmware runs Mu drivers and `SimpleFbDxe` on the 1440x3200
-panel that XBL already lit.
+boot memory from the FDT, GOP log, display DEPEX glue).  A small FAT12 image
+carrying rEFInd is embedded in the firmware and published as a RAM disk by
+`IshtarRefindDxe`, which registers `\EFI\BOOT\BOOTAA64.EFI` as the first
+boot option.  `ISHTAR_VENDOR_HW` stays `0`: the firmware runs Mu drivers and
+`SimpleFbDxe` on the 1440x3200 panel that XBL already lit.
 
 ## Build
 
@@ -61,12 +66,19 @@ fastboot boot Mu-ishtar.img
 ```
 
 BootShim hands the FD over to the firmware on the XBL-lit framebuffer.
-Hold volume up during the three-second countdown (`[Volume Up] Boot Manager`)
-to open the menu; if no boot option succeeds, the menu is the last entry in
-`BootOrder` and opens anyway.  The image is loaded into RAM and nothing is
-flashed.
+After the three-second countdown the first boot option is `rEFInd`, which
+runs from the embedded FAT image.  Hold volume up during the countdown
+(`[Volume Up] Boot Manager`) to open the Mu boot manager menu instead; if
+no boot option succeeds, the menu is the last entry in `BootOrder` and
+opens anyway.  The image is loaded into RAM and nothing is flashed.
 
-Menu keys: volume up = up, volume down = down, power = enter.
+Menu keys: volume up = up, volume down = down, power = enter.  The same
+keys work in rEFInd.  rEFInd's `Exit` entry returns to the Mu boot manager.
+
+rEFInd currently sees only its own embedded FAT volume: the base build has
+no UFS or XHCI controller driver, so internal storage and USB volumes are
+not enumerated yet.  Enabling the stock storage stack is a separate step
+(`ISHTAR_VENDOR_HW = 1`).
 
 ## Status
 
@@ -86,3 +98,6 @@ the sibling sheng port.
   Srivastava and the ishtar port authors.
 - Binaries/ishtar and ishtar.dtb are published by
   laggantulley-debug/ishtar-uefi-ci.
+- rEFInd is by Roderick W. Smith and contributors; the embedded AArch64
+  binary is from the Ubuntu ports package (see
+  `Platforms/Xiaomi/ishtarPkg/refind/README.md` and `COPYING`).

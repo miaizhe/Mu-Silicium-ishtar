@@ -13,5 +13,8 @@ Mu-*.*
 # Vendor inputs (fetched with scripts/fetch-inputs.sh, not tracked)
 /Binaries/
 
+# Generated embedded rEFInd FAT image
+/Platforms/Xiaomi/ishtarPkg/refind/refind.img
+
 # Local build environment
 /venv/

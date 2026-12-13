@@ -23,6 +23,9 @@ command -v iasl >/dev/null || { echo "missing iasl"; exit 1; }
 command -v nasm >/dev/null || { echo "missing nasm"; exit 1; }
 command -v dtc >/dev/null || { echo "missing dtc"; exit 1; }
 command -v mtools >/dev/null || { echo "missing mtools"; exit 1; }
+command -v mformat >/dev/null || { echo "missing mformat"; exit 1; }
+command -v mcopy >/dev/null || { echo "missing mcopy"; exit 1; }
+command -v mmd >/dev/null || { echo "missing mmd"; exit 1; }
 
 # 1. Vendor inputs (plain directory, not the Device-Binaries submodule).
 if [ ! -f Binaries/ishtar/RawFiles/SecParti.cfg ]; then
@@ -34,7 +37,29 @@ if [ ! -f Resources/DTBs/ishtar.dtb ]; then
   exit 1
 fi
 
-# 2. Submodules pinned by the superproject.
+# 2. Embedded rEFInd FAT image.  rEFInd must run from a filesystem so that
+#    its InitRefitLib() can open the volume root and its own directory; the
+#    image is carried in the FV and IshtarRefindDxe exposes it as a RAM disk.
+REFIND_DIR=Platforms/Xiaomi/ishtarPkg/refind
+REFIND_IMG=$REFIND_DIR/refind.img
+if [ ! -f "$REFIND_DIR/refind_aa64.efi" ]; then
+  echo "error: $REFIND_DIR/refind_aa64.efi missing" >&2
+  exit 1
+fi
+echo "f8c9c4168c68a60aed9fd1c8e9349220b9d20d0a1c83479fda8e4195980de07c  $REFIND_DIR/refind_aa64.efi" \
+  | sha256sum --check --status || {
+    echo "error: $REFIND_DIR/refind_aa64.efi checksum mismatch" >&2
+    exit 1
+  }
+rm -f "$REFIND_IMG"
+dd if=/dev/zero of="$REFIND_IMG" bs=512 count=1024 status=none
+mformat -i "$REFIND_IMG" -T 1024 -h 32 -s 32 -v REFIND ::
+mmd -i "$REFIND_IMG" ::/EFI ::/EFI/BOOT
+mcopy -i "$REFIND_IMG" "$REFIND_DIR/refind_aa64.efi" ::/EFI/BOOT/BOOTAA64.EFI
+mcopy -i "$REFIND_IMG" "$REFIND_DIR/refind.conf" ::/EFI/BOOT/refind.conf
+echo "refind: $REFIND_IMG ($(stat -c%s "$REFIND_IMG") bytes)"
+
+# 3. Submodules pinned by the superproject.
 git submodule update --init --recursive
 git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path; do
   [ "$path" = "Binaries" ] && continue
@@ -50,7 +75,7 @@ git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path
   git -C "$path" checkout -q "$sha"
 done
 
-# 3. Python build environment.
+# 4. Python build environment.
 #    The extdep downloader uses Python urllib, which does not read git's
 #    proxy config; expose the git-configured proxy to pip/stuart when the
 #    caller has not set one.
@@ -74,10 +99,10 @@ fi
 venv/bin/pip -q install --upgrade pip
 venv/bin/pip -q install -r pip-requirements.txt
 
-# 4. External dependencies (Mu-Basetools, OneCrypto, nasm).
+# 5. External dependencies (Mu-Basetools, OneCrypto, nasm).
 venv/bin/stuart_update -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
 
-# 5. Build the firmware and pack the boot image.
+# 6. Build the firmware and pack the boot image.
 venv/bin/python build_uefi.py -d ishtar -r "$TARGET"
 
 FD=$(find Build -path '*ishtarPkg*' -name 'SILICIUM_UEFI.fd' | head -1)

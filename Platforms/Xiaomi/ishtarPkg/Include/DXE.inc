@@ -44,6 +44,7 @@
 
   INF MdeModulePkg/Universal/DevicePathDxe/DevicePathDxe.inf
   INF ishtarPkg/Drivers/IshtarBootMemoryDxe/IshtarBootMemoryDxe.inf
+  INF ishtarPkg/Drivers/IshtarRefindDxe/IshtarRefindDxe.inf
   INF MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
   INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
   INF FatPkg/EnhancedFatDxe/Fat.inf

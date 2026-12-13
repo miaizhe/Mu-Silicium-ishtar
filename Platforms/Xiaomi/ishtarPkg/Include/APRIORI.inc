@@ -87,6 +87,7 @@ APRIORI DXE {
   INF Binaries/ishtar/MdeModulePkg/Universal/DevicePathDxe/DevicePathDxe.inf
   INF MdeModulePkg/Universal/CapsuleRuntimeDxe/CapsuleRuntimeDxe.inf
   INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
+  INF ishtarPkg/Drivers/IshtarRefindDxe/IshtarRefindDxe.inf
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
 
 !if $(ISHTAR_VENDOR_HW) == 1

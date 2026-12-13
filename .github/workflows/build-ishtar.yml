@@ -61,6 +61,10 @@ jobs:
           test "$(stat -c%s "$FD")" = "3145728"          # 0x300000 = FD_SIZE
           test -f Mu-ishtar.img
           python3 -c 'import pathlib,struct; im=pathlib.Path("Mu-ishtar.img").read_bytes(); assert im[:8]==b"ANDROID!"; assert struct.unpack_from("<I", im, 40)[0]==1'
+          test -f Platforms/Xiaomi/ishtarPkg/refind/refind.img
+          test "$(stat -c%s Platforms/Xiaomi/ishtarPkg/refind/refind.img)" = "524288"
+          grep -aq 'BOOTAA64' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/FVMAIN.Fv"
+          python3 -c 'import pathlib; fv=pathlib.Path("Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/FVMAIN.Fv").read_bytes(); guid=bytes.fromhex("0e4c5b6b4a2f8b4e9d7c1a3f5e8c2b71"); assert guid in fv, "rEFInd FFS GUID missing from FVMAIN"'
           test -f "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/Guid.xref"
           ! grep -qiE 'UniXNU|DarwinBoot' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/Guid.xref"
           for f in Platforms/Xiaomi/ishtarPkg/ishtar.dsc Platforms/Xiaomi/ishtarPkg/ishtar.fdf Platforms/Xiaomi/ishtarPkg/Include/DXE.inc; do
@@ -74,6 +78,7 @@ jobs:
             echo ""
             echo "- \`SILICIUM_UEFI.fd\`: $(stat -c%s "$FD") bytes"
             echo "- \`Mu-ishtar.img\`: $(stat -c%s Mu-ishtar.img) bytes"
+            echo "- embedded rEFInd: $(stat -c%s Platforms/Xiaomi/ishtarPkg/refind/refind_aa64.efi) bytes"
             echo "- commit: \`$GITHUB_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
