@@ -47,4 +47,4 @@
 [Protocols]
   gKeypadDeviceProtocolGuid
   gEfiGraphicsOutputProtocolGuid
-  gEfiSimpleTextInputExProtocolGuid
+  gEfiSimpleTextInputProtocolGuid

@@ -84,6 +84,12 @@
 
 
   #
+  # Bring-up firmware has no bootable OS: keep the Boot Manager menu in
+  # BootOrder so exiting it returns to the menu instead of powering off.
+  #
+  gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerInBootOrder|TRUE
+
+  #
   # Platform PEI
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"

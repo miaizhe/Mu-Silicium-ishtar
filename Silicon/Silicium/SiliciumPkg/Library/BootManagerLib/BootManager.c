@@ -147,18 +147,15 @@ PlatformBootManagerPriorityBoot (IN OUT UINT16 **BootNext)
 {
   EFI_STATUS                   Status;
   EFI_BOOT_MANAGER_LOAD_OPTION LoadOption;
-  BOOLEAN                      BootManagerFlag;
 
   // Unregister Key Callback
   UnregisterKeyCallback ();
 
-  // Get Boot Manager Flag
-  BootManagerFlag = EnterBootManager ();
-  if (BootManagerFlag == FALSE) {
-    return;
-  }
-
-  // Get Boot Manager Load Option
+  //
+  // This platform has no bootable OS yet.  Present the Boot Manager menu on
+  // every boot instead of depending on a key combo, so the console is always
+  // reachable and an installed OS can be selected from it.
+  //
   Status = MsBootOptionsLibGetBootManagerMenu (&LoadOption, NULL);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to get Boot Manager Load Option! Status = %r", __FUNCTION__, Status));

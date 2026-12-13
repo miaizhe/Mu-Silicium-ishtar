@@ -41,7 +41,12 @@ typedef struct {
 STATIC ISHTAR_KEY_DEVICE_PATH  mPath = {
   {
     { HARDWARE_DEVICE_PATH, HW_VENDOR_DP, { sizeof (VENDOR_DEVICE_PATH), 0 } },
-    { 0x74921D8A, 0x54BD, 0x4855, { 0x94, 0xD4, 0x16, 0xC6, 0x9C, 0xC9, 0xCB, 0x7F } }
+    //
+    // Must match KeypadDevicePath (EFI_KEYPAD_DEVICE_GUID) in
+    // SiliciumPkg/Include/Configuration/BootDevices.h so the shared boot
+    // manager adds this device to ConIn and finds it again.
+    //
+    { 0xD7F58A0E, 0xBED2, 0x4B5A, { 0xBB, 0x43, 0x8A, 0xB2, 0x3D, 0xD0, 0xE2, 0xB0 } }
   },
   { END_DEVICE_PATH_TYPE, END_ENTIRE_DEVICE_PATH_SUBTYPE, { sizeof (EFI_DEVICE_PATH_PROTOCOL), 0 } }
 };
