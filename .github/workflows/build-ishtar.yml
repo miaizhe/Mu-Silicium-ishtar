@@ -65,7 +65,7 @@ jobs:
           test -f Platforms/Xiaomi/ishtarPkg/refind/refind.img
           test "$(stat -c%s Platforms/Xiaomi/ishtarPkg/refind/refind.img)" = "3145728"
           test -f Platforms/Xiaomi/ishtarPkg/refind/refind_aa64.efi
-          file Platforms/Xiaomi/ishtarPkg/refind/refind_aa64.efi | grep -q 'PE32+ executable.*ARM64'
+          python3 -c 'import pathlib,struct; b=pathlib.Path("Platforms/Xiaomi/ishtarPkg/refind/refind_aa64.efi").read_bytes(); assert b[:2]==b"MZ"; e=struct.unpack_from("<I",b,0x3c)[0]; assert b[e:e+4]==b"PE\0\0"; assert struct.unpack_from("<H",b,e+4)[0]==0xaa64'
           grep -aq 'BOOTAA64' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/FVMAIN.Fv"
           grep -aq 'themes/rEFInd-glassy/theme.conf' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/FVMAIN.Fv"
           grep -aq 'nimbus-mono-28.png' "Build/ishtarPkg/${{ matrix.target }}_CLANGPDB/FV/FVMAIN.Fv"

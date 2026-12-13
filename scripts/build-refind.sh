@@ -61,8 +61,14 @@ make -C "$REFIND_SRC/refind" "${MAKE_ARGS[@]}" refind_aa64.so
   -j .rel -j .rela -j '.rel.*' -j '.rela.*' -j '.rel*' -j '.rela*' \
   -j .reloc --strip-unneeded \
   "$REFIND_SRC/refind/refind_aa64.so" "$OUT"
-file "$OUT" | grep -q 'PE32+ executable.*ARM64' || {
-  echo "error: $OUT is not an AArch64 PE32+ application" >&2
-  exit 1
-}
+
+python3 - "$OUT" <<'PY'
+import struct, sys
+path = sys.argv[1]
+data = open(path, 'rb').read()
+assert data[:2] == b'MZ', 'missing MZ header'
+e = struct.unpack_from('<I', data, 0x3c)[0]
+assert data[e:e+4] == b'PE\0\0', 'missing PE signature'
+assert struct.unpack_from('<H', data, e+4)[0] == 0xaa64, 'not an AArch64 image'
+PY
 echo "refind: $OUT ($(stat -c%s "$OUT") bytes, menu Up/Down wrap patch)"
