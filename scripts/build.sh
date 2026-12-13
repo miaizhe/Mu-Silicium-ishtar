@@ -50,8 +50,19 @@ venv/bin/pip -q install --upgrade pip
 venv/bin/pip -q install -r pip-requirements.txt
 
 # 4. External dependencies (Mu-Basetools, OneCrypto, nasm).
-venv/bin/python -m edk2toolext.invocables.edk2_update \
-  -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
+#    The downloader uses Python urllib, which does not read git's proxy
+#    config; expose the git proxy as http_proxy when none is set.
+if [ -z "${http_proxy:-}" ] && [ -z "${https_proxy:-}" ]; then
+  GIT_PROXY=$(git config --get http.proxy || true)
+  case "$GIT_PROXY" in
+    socks5://*|socks5h://*|http://*|https://*)
+      PORT_PORT=${GIT_PROXY##*:}
+      export http_proxy="http://127.0.0.1:${PORT_PORT%%/*}"
+      export https_proxy="$http_proxy"
+      ;;
+  esac
+fi
+venv/bin/stuart_update -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
 
 # 5. Build the firmware and pack the boot image.
 venv/bin/python build_uefi.py -d ishtar -r "$TARGET"
