@@ -62,14 +62,14 @@ SetupKeypad (IN EFI_DEVICE_PATH_PROTOCOL *DevicePath)
   }
 
   // Locate the SimpleTextIn handle named by the console keypad device path.
-  Status = gBS->LocateDevicePath (&gEfiSimpleTextInputProtocolGuid, &DevicePath, &StiHandle);
+  Status = gBS->LocateDevicePath (&gEfiSimpleTextInProtocolGuid, &DevicePath, &StiHandle);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to Locate STI Device Path! Status = %r\n", __FUNCTION__, Status));
     return Status;
   }
 
   // Get STI Protocol from Handle
-  Status = gBS->HandleProtocol (StiHandle, &gEfiSimpleTextInputProtocolGuid, (VOID **)&mSimpleInProtocol);
+  Status = gBS->HandleProtocol (StiHandle, &gEfiSimpleTextInProtocolGuid, (VOID **)&mSimpleInProtocol);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to get STI Protocol from Handle! Status = %r\n", __FUNCTION__, Status));
     return Status;
