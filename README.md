@@ -36,9 +36,13 @@ Silicium SEC/PEI chain, and the ishtar board drivers (key input via SPMI,
 boot memory from the FDT, GOP log, display DEPEX glue).  A 3 MiB FAT12
 image carrying rEFInd and the Glassy theme is embedded in the firmware and
 published as a RAM disk by `IshtarRefindDxe`, which registers
-`\EFI\BOOT\BOOTAA64.EFI` as the first boot option.  `ISHTAR_VENDOR_HW` stays
-`0`: the firmware runs Mu drivers and `SimpleFbDxe` on the 1440x3200 panel
-that XBL already lit.
+`\EFI\BOOT\BOOTAA64.EFI` as the first boot option.
+
+The firmware now runs the stock ishtar vendor stack (`ISHTAR_VENDOR_HW = 1`,
+`USE_CUSTOM_DISPLAY_DRIVER = 1`): the stock DisplayDxe with the M1 42 02 0a
+panel XML brings up the panel, and the vendor XHCI/USB host, UFS, charger,
+PMIC and clock drivers are present.  `IshtarDisplayDepexDxe` supplies the
+two orphan DEPEX protocols that the unmodified stock DisplayDxe expects.
 
 ## Build
 
@@ -81,19 +85,21 @@ list, power selects.  The Mu menu and rEFInd both use the same Up/Down
 mapping; the rEFInd source is patched so its graphical menu accepts those
 keys.  rEFInd's `Exit` entry returns to the Mu boot manager.
 
-rEFInd currently sees only its own embedded FAT volume: the base build has
-no UFS or XHCI controller driver, so internal storage and USB volumes are
-not enumerated yet.  Enabling the stock storage stack is a separate step
-(`ISHTAR_VENDOR_HW = 1`).
+Before BDS starts the first boot option, `PlatformBootManagerPriorityBoot`
+dispatches and connects all controllers (`EfiBootManagerConnectAll`), so
+rEFInd sees the USB and UFS volumes exposed by the vendor stack as well as
+its embedded FAT volume.  USB host needs a USB-C OTG adapter/drive; the
+stock charger/PMIC/UCDxe stack handles Type-C role and VBUS.  Insert the
+drive before booting.
 
 ## Status
 
 Adaptation of the upstream tree; the UniXNU boot chain is removed.  Build
-verification is on a host.  On hardware the same caveats as the upstream
-ishtar port apply: vendor hardware drivers are off, so storage, USB
-peripherals and charging need the stock driver chain (`ISHTAR_VENDOR_HW = 1`)
-before they work; that path was untested upstream and blanks the panel on
-the sibling sheng port.
+verification is on a host.  The stock vendor driver chain is now enabled
+for the panel, UFS and USB; the stock display chain and USB/UFS enumeration
+are under hardware test.  The previous `ISHTAR_VENDOR_HW = 0` image remains
+the fallback if the panel does not come up.  The equivalent vendor stack
+blanks the panel on sheng, which is why the fallback is kept.
 
 ## Attribution
 

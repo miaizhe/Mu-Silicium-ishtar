@@ -23,15 +23,14 @@
   BUILD_TARGETS                  = RELEASE|DEBUG
   SKUID_IDENTIFIER               = DEFAULT
   FLASH_DEFINITION               = ishtarPkg/ishtar.fdf
-  USE_CUSTOM_DISPLAY_DRIVER      = 0
-
   #
-  # 0 = Mu drivers only. The previous stage's display keeps scanning out, so
-  #     the boot manager is visible without any vendor hardware driver.
-  # 1 = also load the stock vendor hardware drivers from Binaries/ishtar. On sheng
-  #     the equivalent set blanks the panel; untested here.
+  # 1 = stock vendor drivers from Binaries/ishtar plus the stock DisplayDxe
+  #     and the M1 42 02 0a panel XML.  The stock display chain reprograms
+  #     the panel; IshtarDisplayDepexDxe supplies its two orphan DEPEX
+  #     protocols.  XHCI/USB host, UFS, charger, PMIC and clock are enabled.
   #
-  ISHTAR_VENDOR_HW                = 0
+  USE_CUSTOM_DISPLAY_DRIVER      = 1
+  ISHTAR_VENDOR_HW                = 1
 
   #
   # 0 = SM8550-AB

@@ -155,6 +155,11 @@ PlatformBootManagerPriorityBoot (IN OUT UINT16 **BootNext)
   // Get Boot Manager Flag
   BootManagerFlag = EnterBootManager ();
   if (BootManagerFlag == FALSE) {
+    //
+    // Dispatch and connect the storage/USB stack before BDS starts the
+    // first boot option, so rEFInd can see USB and UFS volumes.
+    //
+    EfiBootManagerConnectAll ();
     return;
   }
 
