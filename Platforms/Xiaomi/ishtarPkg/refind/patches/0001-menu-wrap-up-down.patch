@@ -1,0 +1,73 @@
+From: ishtar UEFI port
+Subject: [PATCH] menu: wrap the selection and drive it with Up/Down
+
+The ishtar firmware exposes three hardware keys only: volume up, volume
+down and power.  Its key driver sends volume up/down as SCAN_UP/SCAN_DOWN,
+so the graphical main menu needs those keys to move through the flat
+entry list.  rEFInd's graphical menu normally uses left/right for that and
+leaves up/down for the two-row layout.
+
+Map Up/Down to previous/next in every non-text menu, keep the original
+row movement for the text menu, and wrap at both ends of the list.  Text
+mode also wraps so a volume key never gets stuck at the end.
+
+diff --git a/refind/menu.c b/refind/menu.c
+--- a/refind/menu.c
++++ b/refind/menu.c
+@@ -202,12 +202,16 @@
+         case SCROLL_LINE_LEFT:
+             if (State->CurrentSelection > 0) {
+                 State->CurrentSelection --;
++            } else if (State->MaxIndex >= 0) {
++                State->CurrentSelection = State->MaxIndex;
+             }
+             break;
+ 
+         case SCROLL_LINE_RIGHT:
+             if (State->CurrentSelection < State->MaxIndex) {
+                 State->CurrentSelection ++;
++            } else {
++                State->CurrentSelection = 0;
+             }
+             break;
+ 
+@@ -225,6 +229,8 @@
+             } else {
+                if (State->CurrentSelection > 0)
+                   State->CurrentSelection--;
++               else if (State->MaxIndex >= 0)
++                  State->CurrentSelection = State->MaxIndex;
+             } // if/else
+             break;
+ 
+@@ -242,6 +248,8 @@
+             } else {
+                if (State->CurrentSelection < State->MaxIndex)
+                   State->CurrentSelection++;
++               else
++                  State->CurrentSelection = 0;
+             } // if/else
+             break;
+ 
+@@ -542,13 +550,19 @@
+             LOG(3, LOG_LINE_NORMAL, L"Processing keystroke (ScanCode = %d)....", key.ScanCode);
+             switch (key.ScanCode) {
+                 case SCAN_UP:
+-                    UpdateScroll(&State, SCROLL_LINE_UP);
++                    if (StyleFunc == TextMenuStyle)
++                        UpdateScroll(&State, SCROLL_LINE_UP);
++                    else
++                        UpdateScroll(&State, SCROLL_LINE_LEFT);
+                     break;
+                 case SCAN_LEFT:
+                     UpdateScroll(&State, SCROLL_LINE_LEFT);
+                     break;
+                 case SCAN_DOWN:
+-                    UpdateScroll(&State, SCROLL_LINE_DOWN);
++                    if (StyleFunc == TextMenuStyle)
++                        UpdateScroll(&State, SCROLL_LINE_DOWN);
++                    else
++                        UpdateScroll(&State, SCROLL_LINE_RIGHT);
+                     break;
+                 case SCAN_RIGHT:
+                     UpdateScroll(&State, SCROLL_LINE_RIGHT);

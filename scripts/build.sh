@@ -37,27 +37,65 @@ if [ ! -f Resources/DTBs/ishtar.dtb ]; then
   exit 1
 fi
 
-# 2. Embedded rEFInd FAT image.  rEFInd must run from a filesystem so that
+# 2. Submodules pinned by the superproject.
+git submodule update --init --recursive
+git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path; do
+  [ "$path" = "Binaries" ] && continue
+  [ -e "$path/.git" ] || continue
+  # actions/checkout normally already has the recorded commit; only fetch
+  # when the object is missing (avoids a redundant network round-trip).
+  if ! git -C "$path" cat-file -e "$sha^{commit}" 2>/dev/null; then
+    if ! git -C "$path" fetch -q origin "$sha"; then
+      echo "error: cannot fetch $sha for $path" >&2
+      exit 1
+    fi
+  fi
+  git -C "$path" checkout -q "$sha"
+done
+
+# 3. Python build environment.
+#    The extdep downloader uses Python urllib, which does not read git's
+#    proxy config; expose the git-configured proxy to pip/stuart when the
+#    caller has not set one.
+if [ -z "${http_proxy:-}" ] && [ -z "${https_proxy:-}" ]; then
+  GIT_PROXY=$(git config --get http.proxy || true)
+  case "$GIT_PROXY" in
+    socks5://*|socks5h://*|http://*|https://*)
+      PROXY_HOSTPORT=${GIT_PROXY#*://}
+      PROXY_HOSTPORT=${PROXY_HOSTPORT%%/*}
+      PROXY_HOST=${PROXY_HOSTPORT%:*}
+      PROXY_PORT=${PROXY_HOSTPORT##*:}
+      # urllib does not speak socks5; the local proxy also serves HTTP.
+      export http_proxy="http://${PROXY_HOST}:${PROXY_PORT}"
+      export https_proxy="$http_proxy"
+      ;;
+  esac
+fi
+if [ ! -x venv/bin/python ]; then
+  python3 -m venv venv
+fi
+venv/bin/pip -q install --upgrade pip
+venv/bin/pip -q install -r pip-requirements.txt
+
+# 4. External dependencies (Mu-Basetools, OneCrypto, nasm).
+venv/bin/stuart_update -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
+
+# 5. Build rEFInd and the embedded FAT image.  rEFInd must run from a filesystem so that
 #    its InitRefitLib() can open the volume root and its own directory; the
 #    image is carried in the FV and IshtarRefindDxe exposes it as a RAM disk.
 REFIND_DIR=Platforms/Xiaomi/ishtarPkg/refind
 REFIND_IMG=$REFIND_DIR/refind.img
 REFIND_THEME=$REFIND_DIR/themes/rEFInd-glassy
 REFIND_IMG_SECTORS=6144   # 3 MiB; room for the theme and future files
+./scripts/build-refind.sh
 if [ ! -f "$REFIND_DIR/refind_aa64.efi" ]; then
-  echo "error: $REFIND_DIR/refind_aa64.efi missing" >&2
+  echo "error: $REFIND_DIR/refind_aa64.efi was not built" >&2
   exit 1
 fi
 if [ ! -f "$REFIND_THEME/theme.conf" ] || [ ! -d "$REFIND_THEME/icons" ]; then
   echo "error: rEFInd-glassy theme missing; run scripts/fetch-inputs.sh" >&2
   exit 1
 fi
-echo "f8c9c4168c68a60aed9fd1c8e9349220b9d20d0a1c83479fda8e4195980de07c  $REFIND_DIR/refind_aa64.efi" \
-  | sha256sum --check --status || {
-    echo "error: $REFIND_DIR/refind_aa64.efi checksum mismatch" >&2
-    exit 1
-  }
-
 # The upstream icons include a few large PNGs; optipng keeps the FAT image
 # and the compressed FVMAIN comfortably inside the 3 MiB flash device.
 if command -v optipng >/dev/null; then
@@ -85,48 +123,6 @@ mcopy -s -i "$REFIND_IMG" "$REFIND_THEME/icons" \
       ::/EFI/BOOT/themes/rEFInd-glassy/
 echo "refind: $REFIND_IMG ($(stat -c%s "$REFIND_IMG") bytes, theme rEFInd-glassy)"
 
-# 3. Submodules pinned by the superproject.
-git submodule update --init --recursive
-git ls-tree HEAD -r | awk '$2=="commit"{print $3" "$4}' | while read -r sha path; do
-  [ "$path" = "Binaries" ] && continue
-  [ -e "$path/.git" ] || continue
-  # actions/checkout normally already has the recorded commit; only fetch
-  # when the object is missing (avoids a redundant network round-trip).
-  if ! git -C "$path" cat-file -e "$sha^{commit}" 2>/dev/null; then
-    if ! git -C "$path" fetch -q origin "$sha"; then
-      echo "error: cannot fetch $sha for $path" >&2
-      exit 1
-    fi
-  fi
-  git -C "$path" checkout -q "$sha"
-done
-
-# 4. Python build environment.
-#    The extdep downloader uses Python urllib, which does not read git's
-#    proxy config; expose the git-configured proxy to pip/stuart when the
-#    caller has not set one.
-if [ -z "${http_proxy:-}" ] && [ -z "${https_proxy:-}" ]; then
-  GIT_PROXY=$(git config --get http.proxy || true)
-  case "$GIT_PROXY" in
-    socks5://*|socks5h://*|http://*|https://*)
-      PROXY_HOSTPORT=${GIT_PROXY#*://}
-      PROXY_HOSTPORT=${PROXY_HOSTPORT%%/*}
-      PROXY_HOST=${PROXY_HOSTPORT%:*}
-      PROXY_PORT=${PROXY_HOSTPORT##*:}
-      # urllib does not speak socks5; the local proxy also serves HTTP.
-      export http_proxy="http://${PROXY_HOST}:${PROXY_PORT}"
-      export https_proxy="$http_proxy"
-      ;;
-  esac
-fi
-if [ ! -x venv/bin/python ]; then
-  python3 -m venv venv
-fi
-venv/bin/pip -q install --upgrade pip
-venv/bin/pip -q install -r pip-requirements.txt
-
-# 5. External dependencies (Mu-Basetools, OneCrypto, nasm).
-venv/bin/stuart_update -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
 
 # 6. Build the firmware and pack the boot image.
 venv/bin/python build_uefi.py -d ishtar -r "$TARGET"

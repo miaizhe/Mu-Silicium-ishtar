@@ -12,11 +12,12 @@ components removed.
 | ishtarPkg board package | [markakash/UniXNU-ishtar](https://github.com/markakash/UniXNU-ishtar) `firmware/` patches 0001 + 0002 | `main` |
 | Vendor binaries `Binaries/ishtar` | [laggantulley-debug/ishtar-uefi-ci](https://github.com/laggantulley-debug/ishtar-uefi-ci) `binaries/ishtar` | `main` |
 | Live FDT `ishtar.dtb` | same repository, `dtb/ishtar.dtb` | `main` |
-| Embedded rEFInd | Ubuntu ports `refind_0.14.2-2.1_arm64.deb` | `0.14.2` |
+| rEFInd | Ubuntu `refind_0.14.2.orig.tar.gz` + GNU-EFI 3.0.18 | `0.14.2` |
 
-Nothing is copied from local trees: every input comes from a GitHub
-repository (the embedded rEFInd binary is tracked here; the vendor binaries
-and FDT are fetched by `scripts/fetch-inputs.sh`).
+Nothing is copied from local trees: every input comes from a public
+repository.  The vendor binaries and FDT are fetched by
+`scripts/fetch-inputs.sh`; rEFInd and the Glassy theme are fetched and
+built there as well, rather than tracked as prebuilt binaries.
 
 ## What was removed
 
@@ -42,7 +43,7 @@ that XBL already lit.
 ## Build
 
 ```sh
-# one-time: vendor binaries + live DTB (from the public GitHub CI repo)
+# one-time: vendor binaries, DTB, rEFInd/GNU-EFI sources and the theme
 ./scripts/fetch-inputs.sh
 
 # firmware + Mu-ishtar.img (fastboot-bootable Android boot image)
@@ -50,11 +51,12 @@ that XBL already lit.
 ```
 
 Requirements: `clang lld llvm nasm iasl device-tree-compiler mtools
-build-essential python3-venv` (see `setup_env.sh` for the full package
-list).  The script pins the submodules to the superproject commits, installs
-`pip-requirements.txt` into `venv/`, runs `stuart_update` (reusing the
-git-configured proxy for the external downloads), and then
-`build_uefi.py -d ishtar`.
+build-essential python3-venv gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+patch file` (see `setup_env.sh` for the full package list).  The script pins
+the submodules to the superproject commits, installs `pip-requirements.txt`
+into `venv/`, runs `stuart_update` (reusing the git-configured proxy for the
+external downloads), builds the patched rEFInd application, packs the FAT
+image and then runs `build_uefi.py -d ishtar`.
 
 Artifacts: `Build/ishtarPkg/<TARGET>_CLANGPDB/FV/SILICIUM_UEFI.fd`
 (0x300000 bytes) and `Mu-ishtar.img` (BootShim + gzipped FD + ishtar.dtb,
@@ -74,10 +76,10 @@ manager menu instead; if no boot option succeeds, the menu is the last
 entry in `BootOrder` and opens anyway.  The image is loaded into RAM and
 nothing is flashed.
 
-Menu keys: volume up/down move the selection, power selects.  The Mu menu
-uses them as Up/Down; while rEFInd is the current boot option they are
-mapped to Left/Right for its horizontal graphical menu.  rEFInd's `Exit`
-entry returns to the Mu boot manager.
+Menu keys: volume up/down move the selection and wrap at the ends of the
+list, power selects.  The Mu menu and rEFInd both use the same Up/Down
+mapping; the rEFInd source is patched so its graphical menu accepts those
+keys.  rEFInd's `Exit` entry returns to the Mu boot manager.
 
 rEFInd currently sees only its own embedded FAT volume: the base build has
 no UFS or XHCI controller driver, so internal storage and USB volumes are
@@ -102,9 +104,10 @@ the sibling sheng port.
   Srivastava and the ishtar port authors.
 - Binaries/ishtar and ishtar.dtb are published by
   laggantulley-debug/ishtar-uefi-ci.
-- rEFInd is by Roderick W. Smith and contributors; the embedded AArch64
-  binary is from the Ubuntu ports package (see
-  `Platforms/Xiaomi/ishtarPkg/refind/README.md` and `COPYING`).
+- rEFInd is by Roderick W. Smith and contributors.  It is built from the
+  Ubuntu 0.14.2 source in CI with GNU-EFI and the menu patch under
+  `Platforms/Xiaomi/ishtarPkg/refind/` (see that directory's `README.md`
+  and `COPYING`).
 - The Glassy menu theme is by Pr0cella and contributors, based on Sunset
   and including icons from munlik/refind-theme-regular; the pinned source
   and licence are documented in `Platforms/Xiaomi/ishtarPkg/refind/README.md`.

@@ -1,22 +1,38 @@
 # Embedded rEFInd
 
-`refind_aa64.efi` is the AArch64 rEFInd application from the Ubuntu 24.04
-`refind` package, version 0.14.2-2.1:
+rEFInd is built from source at build time; no prebuilt rEFInd binary is
+tracked in this repository.
 
-- package: `refind_0.14.2-2.1_arm64.deb` from
+- rEFInd source: `refind_0.14.2.orig.tar.gz` from Ubuntu ports
   <https://ports.ubuntu.com/ubuntu-ports/pool/universe/r/refind/>
-- extracted from `usr/share/refind/refind/refind_aa64.efi`
-- SHA-256: `f8c9c4168c68a60aed9fd1c8e9349220b9d20d0a1c83479fda8e4195980de07c`
+  - SHA-256: `f7d93ce80da76b86c567281ea225b6a87907ce86ff77233c9357a522c115c8f0`
+- GNU-EFI: 3.0.18
+  - SHA-256: `7f212c96ee66547eeefb531267b641e5473d7d8529f0bd8ccdefd33cf7413f5c`
 
-Upstream: <https://www.rodsbooks.com/refind/>.  rEFInd is distributed under
-the BSD-3-clause and GPL-3+ licenses; the Debian copyright file is kept as
-`COPYING`.
+`scripts/fetch-inputs.sh` unpacks both into `sources/`, and
+`scripts/build-refind.sh`:
 
-`scripts/build.sh` packs this binary, `refind.conf` and the Glassy theme into
-a 3 MiB FAT12 image (`refind.img`, generated, not tracked).  The image is
-carried in the firmware as an FFS raw section and `IshtarRefindDxe` exposes
-it as a RAM disk, so rEFInd runs from a real FAT volume and can use its
-normal `\EFI\BOOT` self-directory layout.
+1. builds GNU-EFI's AArch64 libs and crt0 with `aarch64-linux-gnu-gcc`;
+2. applies `patches/0001-menu-wrap-up-down.patch` to `refind/menu.c`;
+3. builds libeg/mok/gzip/EfiLib and the rEFInd loader;
+4. links it with GNU-EFI and converts the ELF image to a PE32+ EFI
+   application with `aarch64-linux-gnu-objcopy` (the same GNU-EFI objcopy
+   target the Ubuntu package uses).
+
+The generated `refind_aa64.efi` is ignored by git, like `refind.img`.
+
+## Key patch
+
+The ishtar key driver exposes three hardware keys and sends volume up/down
+as `SCAN_UP`/`SCAN_DOWN`.  rEFInd's graphical menu normally uses
+left/right for the entry list, so the patch:
+
+- maps Up/Down to previous/next in every non-text menu;
+- keeps the original Up/Down row movement in text mode;
+- wraps at both ends of the list.
+
+That makes the volume keys work in the Glassy tool row and in the OS icon
+row once storage boot entries appear.
 
 ## Glassy theme
 
@@ -41,3 +57,6 @@ copied into the embedded image next to `theme.conf`.  Upstream attribution:
 the theme is based on
 [Sunset](https://gitlab.com/realmain/rEFInd-sunset) and includes OS icons
 from [munlik/refind-theme-regular](https://github.com/munlik/refind-theme-regular).
+
+rEFInd itself is distributed under the BSD-3-clause and GPL-3+ licenses;
+`COPYING` is the Debian copyright file from the Ubuntu package.

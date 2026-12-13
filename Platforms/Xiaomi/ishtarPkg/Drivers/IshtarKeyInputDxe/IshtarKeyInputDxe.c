@@ -2,10 +2,8 @@
   The tablet's power and volume keys as a SimpleTextIn device.
 
   The boot manager navigates with ordinary console keys. This driver reads the three hardware keys through the SPMI PMIC arbiter
-  (IshtarSpmiKeys.h has the register facts) and presents them as keys: volume up = Up, volume down = Down, power = Enter. While
-  the rEFInd boot option is current, volume up/down are presented as Left/Right instead, because rEFInd's graphical main menu
-  is horizontal; the Mu boot manager menu keeps Up/Down. It only reads; polling stops when boot services end, so nothing is left
-  running for the kernel, which uses the same arbiter later.
+  (IshtarSpmiKeys.h has the register facts) and presents them as keys: volume up = Up, volume down = Down, power = Enter. It only
+  reads; polling stops when boot services end, so nothing is left running for the kernel, which uses the same arbiter later.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -25,7 +23,6 @@
 #include <Guid/GlobalVariable.h>
 
 #include "IshtarSpmiKeys.h"
-#include "../IshtarRefind.h"
 
 #define POLL_MS         20
 #define REPEAT_DELAY    25     // polls (500 ms) before a held volume key repeats
@@ -62,7 +59,6 @@ STATIC UINTN              mHead, mCount;
 STATIC UINTN              mFailures;
 STATIC EFI_EVENT          mTimer, mExit;
 STATIC EFI_HANDLE         mHandle;
-STATIC EFI_GUID           mIshtarRefindVariableGuid = ISHTAR_REFIND_VARIABLE_GUID;
 
 STATIC
 EFI_STATUS
@@ -136,38 +132,6 @@ Push (
 }
 
 STATIC
-BOOLEAN
-IsRefindBoot (
-  VOID
-  )
-{
-  EFI_STATUS  Status;
-  UINTN       Size;
-  UINT16      BootCurrent;
-  UINT16      RefindOption;
-
-  Size   = sizeof (BootCurrent);
-  Status = gRT->GetVariable (L"BootCurrent", &gEfiGlobalVariableGuid, NULL, &Size, &BootCurrent);
-  if (EFI_ERROR (Status) || (Size != sizeof (BootCurrent))) {
-    return FALSE;
-  }
-
-  Size   = sizeof (RefindOption);
-  Status = gRT->GetVariable (
-                  ISHTAR_REFIND_OPTION_VARIABLE,
-                  &mIshtarRefindVariableGuid,
-                  NULL,
-                  &Size,
-                  &RefindOption
-                  );
-  if (EFI_ERROR (Status) || (Size != sizeof (RefindOption))) {
-    return FALSE;
-  }
-
-  return (BOOLEAN)(BootCurrent == RefindOption);
-}
-
-STATIC
 VOID
 EFIAPI
 Poll (
@@ -175,9 +139,8 @@ Poll (
   IN VOID       *Context
   )
 {
-  UINT8    Pressed;
-  UINT8    Out;
-  BOOLEAN  RefindMode;
+  UINT8  Pressed;
+  UINT8  Out;
 
   if (sk_sample (&mArbiter, &mKeys, &Pressed) != 0) {
     if (++mFailures >= MAX_FAILURES) {
@@ -190,15 +153,12 @@ Poll (
 
   mFailures = 0;
   Out       = sk_step (&mFilter, Pressed, REPEAT_DELAY, REPEAT_PERIOD);
-  if (Out & (SK_KEY_VOLUP | SK_KEY_VOLDOWN)) {
-    RefindMode = IsRefindBoot ();
-    if (Out & SK_KEY_VOLUP) {
-      Push (RefindMode ? SCAN_LEFT : SCAN_UP, 0);
-    }
+  if (Out & SK_KEY_VOLUP) {
+    Push (SCAN_UP, 0);
+  }
 
-    if (Out & SK_KEY_VOLDOWN) {
-      Push (RefindMode ? SCAN_RIGHT : SCAN_DOWN, 0);
-    }
+  if (Out & SK_KEY_VOLDOWN) {
+    Push (SCAN_DOWN, 0);
   }
 
   if (Out & SK_KEY_POWER) {
@@ -302,13 +262,6 @@ IshtarKeyInputDxeEntry (
   }
 
   DEBUG ((DEBUG_INFO, "IshtarKeyInput: PON apid %d, volume up apid %d\n", mKeys.pon, mKeys.gpio));
-
-  //
-  // BootCurrent can survive from the previous boot.  Clear it so the
-  // countdown and the Mu menu keep the Up/Down mapping; BDS sets it again
-  // right before it starts the selected boot option.
-  //
-  gRT->SetVariable (L"BootCurrent", &gEfiGlobalVariableGuid, 0, 0, NULL);
 
   Status = gBS->CreateEvent (EVT_NOTIFY_WAIT, TPL_NOTIFY, KeyWait, NULL, &mInput.WaitForKey);
   if (EFI_ERROR (Status)) {
