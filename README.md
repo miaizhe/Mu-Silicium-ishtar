@@ -46,7 +46,8 @@ panel that XBL already lit.
 Requirements: `clang lld llvm nasm iasl device-tree-compiler mtools
 build-essential python3-venv` (see `setup_env.sh` for the full package
 list).  The script pins the submodules to the superproject commits, installs
-`pip-requirements.txt` into `venv/`, runs `edk2_update`, and then
+`pip-requirements.txt` into `venv/`, runs `stuart_update` (reusing the
+git-configured proxy for the external downloads), and then
 `build_uefi.py -d ishtar`.
 
 Artifacts: `Build/ishtarPkg/<TARGET>_CLANGPDB/FV/SILICIUM_UEFI.fd`
