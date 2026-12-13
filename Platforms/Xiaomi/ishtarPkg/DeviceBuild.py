@@ -56,8 +56,10 @@ class SettingsManager (UpdateSettingsManager, SetupSettingsManager, PrEvalSettin
         return CommonPlatform.TargetsSupported
 
     def GetRequiredSubmodules (self):
+        # Binaries is intentionally absent: this tree keeps the vendor
+        # binaries as a plain directory (scripts/fetch-inputs.sh), not as
+        # the Device-Binaries git submodule.
         return [
-            RequiredSubmodule ("Binaries", False),
             RequiredSubmodule ("Common/Mu", True),
             RequiredSubmodule ("Common/Mu_OEM_Sample", True),
             RequiredSubmodule ("Mu_Basecore", True),
