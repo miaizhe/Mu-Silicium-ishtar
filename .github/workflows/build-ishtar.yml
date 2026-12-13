@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-ishtar-${{ github.ref }}-${{ matrix.target }}
+  group: build-ishtar-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
