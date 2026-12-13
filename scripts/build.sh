@@ -54,7 +54,7 @@ venv/bin/python -m edk2toolext.invocables.edk2_update \
   -c Platforms/Xiaomi/ishtarPkg/DeviceBuild.py
 
 # 5. Build the firmware and pack the boot image.
-python3 build_uefi.py -d ishtar -r "$TARGET"
+venv/bin/python build_uefi.py -d ishtar -r "$TARGET"
 
 FD=$(find Build -path '*ishtarPkg*' -name 'SILICIUM_UEFI.fd' | head -1)
 [ -n "$FD" ] || { echo "build.sh: no SILICIUM_UEFI.fd produced"; exit 1; }
