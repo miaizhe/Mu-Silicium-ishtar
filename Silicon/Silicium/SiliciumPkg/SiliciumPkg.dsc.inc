@@ -380,8 +380,14 @@
   #
   # SEC
   #
+  # The ordered SEC calls each library constructor directly; it needs the
+  # serial DebugLib even in RELEASE, where the global mapping selects
+  # BaseDebugLibNull (which lacks BaseDebugLibSerialPortConstructor).
+  # The RELEASE SerialPortLib is BaseSerialPortLibNull, so the constructor
+  # still links and produces no output.
   SiliciumPkg/Sec/Sec.inf {
     <LibraryClasses>
+      DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
       NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf
   }
 
