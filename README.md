@@ -32,11 +32,12 @@ The upstream ishtarPkg embeds the UniXNU boot chain.  This repository drops it:
 What remains is the standard Mu-Silicium boot path: BDS, the UEFI boot
 manager menu (`BootManagerMenuApp` via `SiliciumPkg/Extra.fdf.inc`), the
 Silicium SEC/PEI chain, and the ishtar board drivers (key input via SPMI,
-boot memory from the FDT, GOP log, display DEPEX glue).  A small FAT12 image
-carrying rEFInd is embedded in the firmware and published as a RAM disk by
-`IshtarRefindDxe`, which registers `\EFI\BOOT\BOOTAA64.EFI` as the first
-boot option.  `ISHTAR_VENDOR_HW` stays `0`: the firmware runs Mu drivers and
-`SimpleFbDxe` on the 1440x3200 panel that XBL already lit.
+boot memory from the FDT, GOP log, display DEPEX glue).  A 3 MiB FAT12
+image carrying rEFInd and the Glassy theme is embedded in the firmware and
+published as a RAM disk by `IshtarRefindDxe`, which registers
+`\EFI\BOOT\BOOTAA64.EFI` as the first boot option.  `ISHTAR_VENDOR_HW` stays
+`0`: the firmware runs Mu drivers and `SimpleFbDxe` on the 1440x3200 panel
+that XBL already lit.
 
 ## Build
 
@@ -67,10 +68,11 @@ fastboot boot Mu-ishtar.img
 
 BootShim hands the FD over to the firmware on the XBL-lit framebuffer.
 After the three-second countdown the first boot option is `rEFInd`, which
-runs from the embedded FAT image.  Hold volume up during the countdown
-(`[Volume Up] Boot Manager`) to open the Mu boot manager menu instead; if
-no boot option succeeds, the menu is the last entry in `BootOrder` and
-opens anyway.  The image is loaded into RAM and nothing is flashed.
+runs from the embedded FAT image with the Glassy theme.  Hold volume up
+during the countdown (`[Volume Up] Boot Manager`) to open the Mu boot
+manager menu instead; if no boot option succeeds, the menu is the last
+entry in `BootOrder` and opens anyway.  The image is loaded into RAM and
+nothing is flashed.
 
 Menu keys: volume up = up, volume down = down, power = enter.  The same
 keys work in rEFInd.  rEFInd's `Exit` entry returns to the Mu boot manager.
@@ -101,3 +103,6 @@ the sibling sheng port.
 - rEFInd is by Roderick W. Smith and contributors; the embedded AArch64
   binary is from the Ubuntu ports package (see
   `Platforms/Xiaomi/ishtarPkg/refind/README.md` and `COPYING`).
+- The Glassy menu theme is by Pr0cella and contributors, based on Sunset
+  and including icons from munlik/refind-theme-regular; the pinned source
+  and licence are documented in `Platforms/Xiaomi/ishtarPkg/refind/README.md`.

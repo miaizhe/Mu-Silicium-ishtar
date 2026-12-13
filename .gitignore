@@ -16,5 +16,8 @@ Mu-*.*
 # Generated embedded rEFInd FAT image
 /Platforms/Xiaomi/ishtarPkg/refind/refind.img
 
+# Fetched rEFInd theme (scripts/fetch-inputs.sh, not tracked)
+/Platforms/Xiaomi/ishtarPkg/refind/themes/
+
 # Local build environment
 /venv/

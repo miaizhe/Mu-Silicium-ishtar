@@ -42,8 +42,14 @@ fi
 #    image is carried in the FV and IshtarRefindDxe exposes it as a RAM disk.
 REFIND_DIR=Platforms/Xiaomi/ishtarPkg/refind
 REFIND_IMG=$REFIND_DIR/refind.img
+REFIND_THEME=$REFIND_DIR/themes/rEFInd-glassy
+REFIND_IMG_SECTORS=6144   # 3 MiB; room for the theme and future files
 if [ ! -f "$REFIND_DIR/refind_aa64.efi" ]; then
   echo "error: $REFIND_DIR/refind_aa64.efi missing" >&2
+  exit 1
+fi
+if [ ! -f "$REFIND_THEME/theme.conf" ] || [ ! -d "$REFIND_THEME/icons" ]; then
+  echo "error: rEFInd-glassy theme missing; run scripts/fetch-inputs.sh" >&2
   exit 1
 fi
 echo "f8c9c4168c68a60aed9fd1c8e9349220b9d20d0a1c83479fda8e4195980de07c  $REFIND_DIR/refind_aa64.efi" \
@@ -51,13 +57,33 @@ echo "f8c9c4168c68a60aed9fd1c8e9349220b9d20d0a1c83479fda8e4195980de07c  $REFIND_
     echo "error: $REFIND_DIR/refind_aa64.efi checksum mismatch" >&2
     exit 1
   }
+
+# The upstream icons include a few large PNGs; optipng keeps the FAT image
+# and the compressed FVMAIN comfortably inside the 3 MiB flash device.
+if command -v optipng >/dev/null; then
+  optipng -quiet -o2 "$REFIND_THEME"/icons/*.png || true
+fi
+
 rm -f "$REFIND_IMG"
-dd if=/dev/zero of="$REFIND_IMG" bs=512 count=1024 status=none
-mformat -i "$REFIND_IMG" -T 1024 -h 32 -s 32 -v REFIND ::
+dd if=/dev/zero of="$REFIND_IMG" bs=512 count=$REFIND_IMG_SECTORS status=none
+mformat -i "$REFIND_IMG" -T $REFIND_IMG_SECTORS -h 32 -s 32 -v REFIND ::
 mmd -i "$REFIND_IMG" ::/EFI ::/EFI/BOOT
+mmd -i "$REFIND_IMG" ::/EFI/BOOT/themes ::/EFI/BOOT/themes/rEFInd-glassy
+mmd -i "$REFIND_IMG" ::/EFI/BOOT/themes/rEFInd-glassy/icons \
+                    ::/EFI/BOOT/themes/rEFInd-glassy/fonts
 mcopy -i "$REFIND_IMG" "$REFIND_DIR/refind_aa64.efi" ::/EFI/BOOT/BOOTAA64.EFI
 mcopy -i "$REFIND_IMG" "$REFIND_DIR/refind.conf" ::/EFI/BOOT/refind.conf
-echo "refind: $REFIND_IMG ($(stat -c%s "$REFIND_IMG") bytes)"
+# The theme's 1920x1080 banner is adapted to the ishtar panel elsewhere;
+# keep the upstream filename so theme.conf needs no edits.
+mcopy -i "$REFIND_IMG" "$REFIND_DIR/background-1440x3200.png" \
+      ::/EFI/BOOT/themes/rEFInd-glassy/background.png
+mcopy -i "$REFIND_IMG" "$REFIND_THEME/theme.conf" "$REFIND_THEME/LICENSE" \
+      "$REFIND_THEME/README.md" ::/EFI/BOOT/themes/rEFInd-glassy/
+mcopy -i "$REFIND_IMG" "$REFIND_THEME/fonts/nimbus-mono-28.png" \
+      ::/EFI/BOOT/themes/rEFInd-glassy/fonts/
+mcopy -s -i "$REFIND_IMG" "$REFIND_THEME/icons" \
+      ::/EFI/BOOT/themes/rEFInd-glassy/
+echo "refind: $REFIND_IMG ($(stat -c%s "$REFIND_IMG") bytes, theme rEFInd-glassy)"
 
 # 3. Submodules pinned by the superproject.
 git submodule update --init --recursive
